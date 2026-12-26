@@ -9,6 +9,21 @@ export const DAMAGE_BLUE_THRESHOLD = 0.8;
 export const COLOR_STEPS = 10;
 
 /**
+ * Default per-body-part trauma denominators from ACE3 / KAT
+ * `fnc_updateBodyImage.sqf` (with default `playerDamageThreshold = 1`,
+ * `useLimbDamage = 0`, `FRACTURE_DAMAGE_THRESHOLD = 0.5`,
+ * `LIMPING_DAMAGE_THRESHOLD = 0.3`).
+ */
+export const BODY_PART_DAMAGE_THRESHOLDS: Record<BodyPartId, number> = {
+  head: 1.25,
+  body: 1.5,
+  leftarm: 2.0,
+  rightarm: 2.0,
+  leftleg: 1.2,
+  rightleg: 1.2,
+};
+
+/**
  * ACE medical GUI palettes (`initSettings.inc.sqf`). Values are 0–1 like Arma
  * `colorText[]`, including the black slot used for an uninjured part.
  */
@@ -85,10 +100,14 @@ export function parseBloodLoss(part: MedicalBodyPart): number {
   let loss = 0;
   for (const item of part.items) {
     if (item.kind !== "wound") continue;
-    const match = item.detail?.match(/bleeding\s+([0-9.]+)/i);
-    loss += match ? Number(match[1]) : 0.01;
+    const match = item.detail?.match(/bleeding\s+([0-9]+(?:\.[0-9]+)?)/i);
+    if (match) loss += Number(match[1]);
   }
   return loss;
+}
+
+export function bodyPartDamageThreshold(part: string): number {
+  return isBodyPartId(part) ? BODY_PART_DAMAGE_THRESHOLDS[part] : 1;
 }
 
 export function bodyPartFillColor(part: MedicalBodyPart | undefined, vanillaDamage?: number): string {
@@ -104,7 +123,8 @@ export function bodyPartFillColor(part: MedicalBodyPart | undefined, vanillaDama
   }
   const damage = part.damage ?? 0;
   if (damage > 0) {
-    return rgbaCss(DAMAGE_COLORS[colorIndex(damage, DAMAGE_BLUE_THRESHOLD)]);
+    const normalized = Math.min(1, damage / bodyPartDamageThreshold(part.part));
+    return rgbaCss(DAMAGE_COLORS[colorIndex(normalized, DAMAGE_BLUE_THRESHOLD)]);
   }
   return rgbaCss(DAMAGE_COLORS[0]);
 }
