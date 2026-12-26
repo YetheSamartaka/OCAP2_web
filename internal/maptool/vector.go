@@ -365,6 +365,10 @@ func NewGradMehVectorTilesStage(tools ToolSet) Stage {
 					mbPath := filepath.Join(mbtilesDir, lf.Name+".mbtiles")
 					layerMinZoom := vectorMin
 					switch lf.Name {
+					case "rock", "tree":
+						if layerMinZoom < 15 {
+							layerMinZoom = 15
+						}
 					case "contours05":
 						if layerMinZoom < 14 {
 							layerMinZoom = 14
