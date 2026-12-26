@@ -86,7 +86,10 @@ export function parseBloodLoss(part: MedicalBodyPart): number {
   for (const item of part.items) {
     if (item.kind !== "wound") continue;
     const match = item.detail?.match(/bleeding\s+([0-9.]+)/i);
-    loss += match ? Number(match[1]) : 0.01;
+    if (match) {
+      const rate = Number(match[1]);
+      if (rate > 0) loss += rate;
+    }
   }
   return loss;
 }

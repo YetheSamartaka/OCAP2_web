@@ -156,19 +156,30 @@ function snapshotReasonKey(reason: string): string {
   return `profile_reason_${reason}`;
 }
 
+function deadLifeState(vanilla: Record<string, unknown>): string | undefined {
+  const state = typeof vanilla.lifeState === "string" ? vanilla.lifeState.trim() : "";
+  if (state.toUpperCase().startsWith("DEAD")) return state;
+  if (vanilla.alive === false) return state || "DEAD";
+  return undefined;
+}
+
 function SnapshotMeta(props: { event?: PlayerSnapshotEvent }): JSX.Element {
   const { t } = useI18n();
   return (
     <Show when={props.event}>
       {(event) => {
-        const reason =
-          "reason" in event().payload ? (event().payload as InventorySnapshot).reason : undefined;
-        const reasonKey = reason ? snapshotReasonKey(reason) : "";
-        const reasonLabel = reasonKey ? t(reasonKey) : "";
+        const reasonLabel = () => {
+          const payload = event().payload;
+          const reason = "reason" in payload ? (payload as InventorySnapshot).reason : undefined;
+          if (!reason) return "";
+          const key = snapshotReasonKey(reason);
+          const label = t(key);
+          return label !== key ? label : "";
+        };
         return (
           <div class={styles.snapshotMeta}>
             {t("profile_frame", { frame: event().frameNum })}
-            <Show when={reason && reasonLabel !== reasonKey}>{` · ${reasonLabel}`}</Show>
+            {reasonLabel() ? ` · ${reasonLabel()}` : ""}
           </div>
         );
       }}
@@ -1086,6 +1097,14 @@ export function PlayerProfileCard(props: Props): JSX.Element {
                           {t("profile_open_wound_parts")}
                           <b>{openWoundParts()}</b>
                         </span>
+                        <Show when={deadLifeState(vanillaMedical())}>
+                          {(state) => (
+                            <span>
+                              {t("profile_life_state")}
+                              <b>{state()}</b>
+                            </span>
+                          )}
+                        </Show>
                       </div>
                     </>
                   )}

@@ -1453,4 +1453,81 @@ describe("PlayerProfileCard", () => {
 
     demSpy.mockRestore();
   });
+
+  it("updates snapshot reason, death life state, and contusion body color when scrubbing to death", () => {
+    const { engine } = renderCard(
+      [
+        snapshotEvent(5, "medicalSnapshot", {
+          reason: "periodic",
+          vanilla: { alive: true, incapacitated: true, lifeState: "INCAPACITATED" },
+          ace: {
+            bloodVolume: 5.95,
+            heartRate: 0,
+            bloodPressure: [0, 0],
+            pain: 0.74,
+            bleedingRate: 0,
+            hemorrhage: 1,
+            unconscious: true,
+            cardiacArrest: true,
+          },
+          bodyParts: [
+            { part: "head", damage: 2.16, items: [{ kind: "bandage", name: "Bandaged wound", count: 1 }] },
+            { part: "body", damage: 0.16, items: [{ kind: "wound", name: "Medium Contusion", count: 1 }] },
+          ],
+        }),
+        snapshotEvent(10, "medicalSnapshot", {
+          diffOf: 5,
+          set: {
+            reason: "death",
+            vanilla: { alive: false, damage: 1, incapacitated: false, lifeState: "DEAD-RESPAWN" },
+            ace: { unconscious: false, cardiacArrest: false, pain: 0.73 },
+            bodyParts: {
+              $key: "part",
+              put: [
+                {
+                  part: "body",
+                  damage: 0.5,
+                  items: [
+                    { kind: "wound", name: "Medium Contusion", count: 1 },
+                    { kind: "wound", name: "Minor Contusion", count: 2 },
+                  ],
+                },
+              ],
+            },
+          },
+        }),
+        snapshotEvent(12, "medicalSnapshot", {
+          diffOf: 10,
+          set: {
+            reason: "custom_unknown",
+            vanilla: { alive: false, lifeState: "" },
+          },
+        }),
+      ],
+      12,
+    );
+
+    engine.seekTo(5);
+    fireEvent.click(screen.getByRole("tab", { name: "Medical" }));
+    expect(screen.getByText(/Frame 5 · periodic/)).toBeTruthy();
+    expect(screen.queryByText("Life state")).toBeNull();
+    const torsoLayer = document.querySelector('[data-part-fill="body"]') as HTMLElement;
+    const beforeTint = torsoLayer.style.getPropertyValue("--tint");
+
+    engine.seekTo(10);
+    expect(screen.getByText(/Frame 10 · death/)).toBeTruthy();
+    expect(screen.getByText("Life state")).toBeTruthy();
+    expect(screen.getByText("DEAD-RESPAWN")).toBeTruthy();
+    const afterTint = torsoLayer.style.getPropertyValue("--tint");
+    expect(afterTint).not.toBe(beforeTint);
+
+    // Fallback label when vanilla.alive is false without a lifeState string
+    engine.seekTo(12);
+    expect(screen.getByText("DEAD")).toBeTruthy();
+
+    // Scrubbing back restores periodic reason and hides death life state
+    engine.seekTo(5);
+    expect(screen.getByText(/Frame 5 · periodic/)).toBeTruthy();
+    expect(screen.queryByText("Life state")).toBeNull();
+  });
 });

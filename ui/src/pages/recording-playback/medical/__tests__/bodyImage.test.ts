@@ -40,6 +40,27 @@ describe("ACE body-image colours", () => {
       rgbaCss(DAMAGE_COLORS[colorIndex(0.4, 0.8)]),
     );
   });
+
+  it("uses the damage ramp for non-bleeding wounds such as contusions", () => {
+    const light = part("body", [{ kind: "wound", name: "Medium Contusion" }], 0.16);
+    const heavier = part(
+      "body",
+      [
+        { kind: "wound", name: "Medium Contusion" },
+        { kind: "wound", name: "Minor Contusion", count: 2 },
+      ],
+      0.5,
+    );
+    const zeroBleed = part("body", [{ kind: "wound", name: "Abrasion", detail: "bleeding 0.000" }], 0.3);
+
+    expect(parseBloodLoss(light)).toBe(0);
+    expect(parseBloodLoss(heavier)).toBe(0);
+    expect(parseBloodLoss(zeroBleed)).toBe(0);
+    expect(bodyPartFillColor(light)).toBe(rgbaCss(DAMAGE_COLORS[colorIndex(0.16, 0.8)]));
+    expect(bodyPartFillColor(heavier)).toBe(rgbaCss(DAMAGE_COLORS[colorIndex(0.5, 0.8)]));
+    expect(bodyPartFillColor(light)).not.toBe(bodyPartFillColor(heavier));
+    expect(bodyPartFillColor(zeroBleed)).toBe(rgbaCss(DAMAGE_COLORS[colorIndex(0.3, 0.8)]));
+  });
 });
 
 describe("ACE/KAT body overlays", () => {
