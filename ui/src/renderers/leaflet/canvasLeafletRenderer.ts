@@ -1,7 +1,7 @@
 import { createSignal, type Accessor, type Setter } from "solid-js";
 import type { WorldConfig } from "../../data/types";
 import type { ArmaCoord } from "../../utils/coordinates";
-import type { GridCell } from "./gridUtils";
+import { getGridLevelsForScale, gridCellAt, type GridCell } from "./gridUtils";
 import type {
   MarkerHandle,
   LineHandle,
@@ -239,6 +239,15 @@ export class CanvasLeafletRenderer extends LeafletRenderer {
           onDragStart: () => this.fireEvent("dragstart"),
           onZoom: () => this.fireEvent("zoom"),
           onClick: (armaPos) => this.fireEvent("click", armaPos),
+          onContextMenu: (armaPos, clientX, clientY) => {
+            if (!this.layerVisibility().grid || this.map.getContainer().classList.contains("ocap-measuring")) {
+              return;
+            }
+            const pixelsPerMeter = this.map3d?.getPixelsPerMeter() ?? 1;
+            const { major, minor } = getGridLevelsForScale(pixelsPerMeter);
+            const cell = gridCellAt(armaPos[0], armaPos[1], minor ?? major, this.world.worldSize);
+            if (cell) this.fireEvent("gridcontext", cell, clientX, clientY);
+          },
         },
       );
       if (this.selectedGrid3D) {

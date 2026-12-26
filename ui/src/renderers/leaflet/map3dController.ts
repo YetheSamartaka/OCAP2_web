@@ -96,6 +96,7 @@ export interface Map3DControllerCallbacks {
   onDragStart: () => void;
   onZoom: () => void;
   onClick: (armaPos: ArmaCoord) => void;
+  onContextMenu: (armaPos: ArmaCoord, clientX: number, clientY: number) => void;
 }
 
 interface ProjectedPoint {
@@ -131,6 +132,7 @@ interface MapLibreMapLike {
   setSky?: (sky: Record<string, unknown> | undefined) => void;
   queryTerrainElevation?: (lngLat: [number, number]) => number | null;
   project: (lngLat: [number, number]) => { x: number; y: number };
+  unproject: (point: [number, number]) => { lng: number; lat: number };
   jumpTo: (opts: Record<string, unknown>) => void;
   easeTo: (opts: Record<string, unknown>) => void;
   fitBounds: (bounds: [[number, number], [number, number]], opts?: Record<string, unknown>) => void;
@@ -230,6 +232,60 @@ export class Map3DController {
   private measurementPoints: readonly ArmaCoord[] = [];
   private activeStyleUrl: string;
   private styleLoadSeq = 0;
+  private rightDown: {
+    x: number;
+    y: number;
+    bearing: number;
+    pitch: number;
+    moved: boolean;
+  } | null = null;
+  private readonly onMouseDownCapture = (ev: MouseEvent): void => {
+    if (ev.button !== 2 || !this.glMap) {
+      this.rightDown = null;
+      return;
+    }
+    this.rightDown = {
+      x: ev.clientX,
+      y: ev.clientY,
+      bearing: this.glMap.getBearing(),
+      pitch: this.glMap.getPitch(),
+      moved: false,
+    };
+  };
+  private readonly onMouseMoveCapture = (ev: MouseEvent): void => {
+    if (!this.rightDown || this.rightDown.moved) return;
+    if (Math.hypot(ev.clientX - this.rightDown.x, ev.clientY - this.rightDown.y) > 4) {
+      this.rightDown.moved = true;
+    }
+  };
+  private readonly onContextMenuBubble = (ev: MouseEvent): void => {
+    // Keep 3D right-clicks inside the 3D wrapper so Leaflet's hidden 2D layer
+    // never fires a stale-coordinate grid popup (and never opens after rotating).
+    ev.preventDefault();
+    ev.stopPropagation();
+    const down = this.rightDown;
+    this.rightDown = null;
+    if (!this.glMap) return;
+
+    const bearingChanged =
+      down !== null && Math.abs(this.glMap.getBearing() - down.bearing) > 0.1;
+    const pitchChanged =
+      down !== null && Math.abs(this.glMap.getPitch() - down.pitch) > 0.1;
+    const dragged = down !== null && down.moved;
+    if (bearingChanged || pitchChanged || dragged) {
+      return;
+    }
+
+    const rect = this.wrapper.getBoundingClientRect();
+    const lngLat = this.glMap.unproject([ev.clientX - rect.left, ev.clientY - rect.top]);
+    if (Number.isFinite(lngLat.lng) && Number.isFinite(lngLat.lat)) {
+      this.callbacks.onContextMenu(
+        lngLatToArma(lngLat.lng, lngLat.lat),
+        ev.clientX,
+        ev.clientY,
+      );
+    }
+  };
 
   constructor(
     parentContainer: HTMLElement,
@@ -264,6 +320,10 @@ export class Map3DController {
 
     parentContainer.appendChild(this.wrapper);
     this.resizeCanvas();
+
+    this.wrapper.addEventListener("mousedown", this.onMouseDownCapture, true);
+    this.wrapper.addEventListener("mousemove", this.onMouseMoveCapture, true);
+    this.wrapper.addEventListener("contextmenu", this.onContextMenuBubble);
 
     this.resizeObserver = new ResizeObserver(() => {
       this.resizeCanvas();
@@ -525,6 +585,15 @@ export class Map3DController {
   getZoom(): number {
     if (!this.glMap) return 12;
     return this.glMap.getZoom() + 1;
+  }
+
+  getPixelsPerMeter(): number {
+    if (!this.glMap) return 1;
+    const c = this.glMap.getCenter();
+    const p0 = this.glMap.project([c.lng, c.lat]);
+    const p1 = this.glMap.project([c.lng + 100 / METERS_PER_DEGREE, c.lat]);
+    const px = Math.hypot(p1.x - p0.x, p1.y - p0.y) / 100;
+    return Number.isFinite(px) && px > 0 ? px : 1;
   }
 
   getBearing(): number {
@@ -1092,6 +1161,9 @@ export class Map3DController {
       cancelAnimationFrame(this.animFrameId);
       this.animFrameId = null;
     }
+    this.wrapper.removeEventListener("mousedown", this.onMouseDownCapture, true);
+    this.wrapper.removeEventListener("mousemove", this.onMouseMoveCapture, true);
+    this.wrapper.removeEventListener("contextmenu", this.onContextMenuBubble);
     this.resizeObserver?.disconnect();
     this.resizeObserver = null;
     if (this.glMap) {
