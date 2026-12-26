@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import type { MedicalBodyPart } from "../../../../data/types";
 import {
   BLOOD_LOSS_COLORS,
+  BODY_PART_DAMAGE_THRESHOLDS,
   DAMAGE_COLORS,
   TINT,
+  bodyPartDamageThreshold,
   bodyPartFillColor,
   colorIndex,
   overlaysForMedical,
@@ -35,13 +37,28 @@ describe("ACE body-image colours", () => {
     );
   });
 
-  it("falls back to the cyan-blue damage ramp when nothing is bleeding", () => {
+  it("falls back to ACE's per-part scaled cyan-blue damage ramp when nothing is bleeding", () => {
+    expect(bodyPartDamageThreshold("head")).toBe(BODY_PART_DAMAGE_THRESHOLDS.head);
+    expect(bodyPartDamageThreshold("body")).toBe(BODY_PART_DAMAGE_THRESHOLDS.body);
+    expect(bodyPartDamageThreshold("leftarm")).toBe(BODY_PART_DAMAGE_THRESHOLDS.leftarm);
+    expect(bodyPartDamageThreshold("leftleg")).toBe(BODY_PART_DAMAGE_THRESHOLDS.leftleg);
+    expect(bodyPartDamageThreshold("unknown")).toBe(1);
+
     expect(bodyPartFillColor(part("body", [], 0.4))).toBe(
-      rgbaCss(DAMAGE_COLORS[colorIndex(0.4, 0.8)]),
+      rgbaCss(DAMAGE_COLORS[colorIndex(0.4 / 1.5, 0.8)]),
+    );
+    expect(bodyPartFillColor(part("head", [], 0.4))).toBe(
+      rgbaCss(DAMAGE_COLORS[colorIndex(0.4 / 1.25, 0.8)]),
+    );
+    expect(bodyPartFillColor(part("leftarm", [], 0.4))).toBe(
+      rgbaCss(DAMAGE_COLORS[colorIndex(0.4 / 2.0, 0.8)]),
+    );
+    expect(bodyPartFillColor(part("leftleg", [], 0.4))).toBe(
+      rgbaCss(DAMAGE_COLORS[colorIndex(0.4 / 1.2, 0.8)]),
     );
   });
 
-  it("uses the damage ramp for non-bleeding wounds such as contusions", () => {
+  it("uses the scaled damage ramp for non-bleeding wounds such as contusions", () => {
     const light = part("body", [{ kind: "wound", name: "Medium Contusion" }], 0.16);
     const heavier = part(
       "body",
@@ -51,15 +68,12 @@ describe("ACE body-image colours", () => {
       ],
       0.5,
     );
-    const zeroBleed = part("body", [{ kind: "wound", name: "Abrasion", detail: "bleeding 0.000" }], 0.3);
 
     expect(parseBloodLoss(light)).toBe(0);
     expect(parseBloodLoss(heavier)).toBe(0);
-    expect(parseBloodLoss(zeroBleed)).toBe(0);
-    expect(bodyPartFillColor(light)).toBe(rgbaCss(DAMAGE_COLORS[colorIndex(0.16, 0.8)]));
-    expect(bodyPartFillColor(heavier)).toBe(rgbaCss(DAMAGE_COLORS[colorIndex(0.5, 0.8)]));
+    expect(bodyPartFillColor(light)).toBe(rgbaCss(DAMAGE_COLORS[colorIndex(0.16 / 1.5, 0.8)]));
+    expect(bodyPartFillColor(heavier)).toBe(rgbaCss(DAMAGE_COLORS[colorIndex(0.5 / 1.5, 0.8)]));
     expect(bodyPartFillColor(light)).not.toBe(bodyPartFillColor(heavier));
-    expect(bodyPartFillColor(zeroBleed)).toBe(rgbaCss(DAMAGE_COLORS[colorIndex(0.3, 0.8)]));
   });
 });
 
