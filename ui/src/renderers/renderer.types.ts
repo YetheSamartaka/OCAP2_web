@@ -131,3 +131,12 @@ export type RendererEvent = "zoom" | "dragstart" | "click" | "gridcontext";
 export interface RendererControls {
   container?: HTMLElement;
 }
+
+export interface Map3DOptions {
+  terrain: boolean;
+  terrainExaggeration: number;
+  buildings: boolean;
+  sky: boolean;
+  altitude: boolean;
+  firelines: boolean;
+}

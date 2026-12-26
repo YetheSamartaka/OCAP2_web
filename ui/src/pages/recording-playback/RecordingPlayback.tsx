@@ -52,6 +52,13 @@ import {
 } from "./deepLink";
 import { loadRecording } from "./loadRecording";
 import { useRenderBridge } from "./useRenderBridge";
+import {
+  altitude3DEnabled,
+  firelines3DEnabled,
+  sky3DEnabled,
+  terrain3DEnabled,
+  terrain3DExaggeration,
+} from "./viewOptions";
 
 interface LocationState {
   missionName?: string;
@@ -126,6 +133,17 @@ export function RecordingPlayback(): JSX.Element {
   };
 
   useRenderBridge(engine, renderer, markerManager, timeMode);
+
+  // Sync 3D view tickboxes to the renderer whenever any 3D preference changes.
+  createEffect(() => {
+    renderer.set3DOptions?.({
+      terrain: terrain3DEnabled(),
+      terrainExaggeration: terrain3DExaggeration(),
+      sky: sky3DEnabled(),
+      altitude: altitude3DEnabled(),
+      firelines: firelines3DEnabled(),
+    });
+  });
 
   // ─── Focus editing callbacks (defined before onMount so shortcuts can reference them) ───
 

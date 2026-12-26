@@ -150,8 +150,11 @@ function isTransparent(marker: L.Marker): boolean {
 
 export class LeafletRenderer implements MapRenderer {
   protected map!: L.Map;
-  private world!: WorldConfig;
+  protected world!: WorldConfig;
   protected useMapLibreMode = false;
+  protected maplibreStyleUrls: string[] = [];
+  protected maplibreFetchStyle: ((url: string) => Promise<Record<string, unknown>>) | null = null;
+  protected maplibreTransformRequest: ((url: string) => { url: string }) | null = null;
 
   // Signal-backed display mode state
   private readonly _nameDisplayMode: Accessor<"players" | "all" | "none">;
@@ -424,7 +427,11 @@ export class LeafletRenderer implements MapRenderer {
           { label: "Topographic Dark", url: styleBase + "topo-dark.json" },
           { label: "Color Relief", url: styleBase + "color-relief.json" },
           { label: "Topographic Relief", url: styleBase + "topo-relief.json" },
+          { label: "Satellite", url: styleBase + "satellite.json" },
         ];
+        this.maplibreStyleUrls = styleCandidates.map((c) => c.url);
+        this.maplibreFetchStyle = fetchStyle;
+        this.maplibreTransformRequest = transformRequest;
         const savedIdx =
           parseInt(
             localStorage.getItem("ocap-maplibre-style") ?? "0",
@@ -485,7 +492,7 @@ export class LeafletRenderer implements MapRenderer {
           worldSizeDeg / 2,
           worldSizeDeg / 2,
         ];
-        const styleLabels = ["Topo", "Topo Dark", "Color Relief", "Topo Relief"];
+        const styleLabels = ["Topo", "Topo Dark", "Color Relief", "Topo Relief", "Satellite"];
         const probes = styleCandidates.map((c, i) => {
           const ctrl = new AbortController();
           return fetch(c.url, { method: "HEAD", signal: ctrl.signal })
@@ -1744,7 +1751,7 @@ export class LeafletRenderer implements MapRenderer {
     this.listeners.get(event)?.delete(cb);
   }
 
-  private fireEvent(event: RendererEvent, ...args: any[]): void {
+  protected fireEvent(event: RendererEvent, ...args: any[]): void {
     const set = this.listeners.get(event);
     if (set) {
       for (const cb of set) {
